@@ -1,0 +1,9 @@
+# genome files and results stay on the user's computer
+data/
+results*/
+proj*/
+pqsgui.log
+# Python
+__pycache__/
+build/
+*.egg-info/

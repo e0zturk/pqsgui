@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pqsgui"
+version = "0.1.0"
+description = "Desktop app for finding G-quadruplex candidates in human genes with pqsfinder"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Emre Öztürk" }]
+requires-python = ">=3.10"
+# nicegui, pywebview and acc2region are listed in environment.yml
+
+[project.scripts]
+pqsgui = "pqsgui.pqsgui_cli:main"
+
+[tool.setuptools]
+packages = ["pqsgui"]
+package-dir = { "pqsgui" = "." }
+
+[tool.setuptools.package-data]
+pqsgui = ["pqs_engine.R", "pqs.ico", "examples/*"]
