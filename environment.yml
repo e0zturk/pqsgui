@@ -15,4 +15,4 @@ dependencies:
   - pip:
     - pywebview>=6    # the program's own window
     - https://github.com/e0zturk/acc2region/archive/refs/tags/v0.1.0.zip   # gene list -> sequences
-    - https://github.com/e0zturk/pqsgui/archive/refs/tags/v0.1.0.zip
+    - https://github.com/e0zturk/pqsgui/archive/refs/tags/v0.1.1.zip

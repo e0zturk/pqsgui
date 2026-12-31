@@ -69,7 +69,8 @@ Untick **I have my FASTA file**. The app then prepares the sequences for you wit
 [acc2region](https://github.com/e0zturk/acc2region).
 
 1. Next to **Genome files**, press **Install**. You only need to do this once. The download is about
-   1 GB and takes 4 GB of disk space.
+   1 GB and takes 4 GB of disk space. If the download is interrupted, press **Continue** and it goes on
+   from where it stopped.
 2. Next to **Gene list**, press **Prepare**. Choose your list of accession numbers (RefSeq, GenBank,
    Ensembl or UniProt, as .txt, .csv or .tsv) and enter your e-mail address.
 3. Press **Find genes**, check the table, and then press **Save as**.
@@ -199,7 +200,8 @@ Varsayılan parametrelerle 64 aday bulunur.
 [acc2region](https://github.com/e0zturk/acc2region) ile hazırlar.
 
 1. **Genom dosyaları** yazısının yanındaki **Kur** düğmesine basın. Bu işlem yalnızca bir kez yapılır.
-   Yaklaşık 1 GB veri indirilir ve diskte 4 GB yer kaplar.
+   Yaklaşık 1 GB veri indirilir ve diskte 4 GB yer kaplar. İndirme yarıda kalırsa **Devam et**
+   düğmesine basın, kaldığı yerden sürer.
 2. **Gen listesi** yazısının yanındaki **Hazırla** düğmesine basın. Erişim numaralarınızın listesini
    seçin (RefSeq, GenBank, Ensembl ya da UniProt; .txt, .csv ya da .tsv) ve e-posta adresinizi yazın.
 3. **Genleri bul** düğmesine basın, tabloyu kontrol edin ve **Farklı kaydet** düğmesine basın.

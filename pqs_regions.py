@@ -9,9 +9,10 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
-VERSION = "2026-12-30.2"
+VERSION = "2026-12-31.1"
 # the working folder (set by the pqsgui command): acc2region looks for data/ in the folder it runs in
 HOME = Path(os.environ.get("PQSGUI_HOME") or Path.cwd())
 INSTALL = "pip install https://github.com/e0zturk/acc2region/archive/refs/tags/v0.1.0.zip"
@@ -25,9 +26,7 @@ def installed():
 
 def genome_ready():
     """Are the unpacked genome and the annotation in data/? (unfinished downloads end in .part)"""
-    import get_region
-    return all((HOME / "data" / name).is_file() for name in (
-        "Homo_sapiens.GRCh38.dna_sm.primary_assembly.fa", f"Homo_sapiens.GRCh38.{get_region.RELEASE}.gtf.gz"))
+    return all(path.is_file() for path in genome_files()[1:])
 
 
 def run_program(code, arguments, on_line):
@@ -60,13 +59,79 @@ def cancel():
         JOB["process"].terminate()
 
 
+def genome_files():
+    """Paths of the packed genome, the unpacked genome and the annotation."""
+    import get_region
+    packed = HOME / "data" / "Homo_sapiens.GRCh38.dna_sm.primary_assembly.fa.gz"
+    return packed, packed.with_suffix(""), HOME / "data" / f"Homo_sapiens.GRCh38.{get_region.RELEASE}.gtf.gz"
+
+
+def unfinished_mb():
+    """MB of an interrupted genome download that can be continued (0 if there is none)."""
+    packed = genome_files()[0]
+    part = Path(f"{packed}.part")
+    found = packed if packed.is_file() else part
+    return round(found.stat().st_size / 1e6) if found.is_file() else 0
+
+
+def fetch(url, path):
+    """Download url to path. The unfinished file is called path.part; the next try continues it."""
+    import requests
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = Path(f"{path}.part")
+    done = part.stat().st_size if part.is_file() else 0
+    try:
+        with requests.get(url, stream=True, timeout=60, headers={"Accept-Encoding": "identity",
+                          **({"Range": f"bytes={done}-"} if done else {})}) as r:
+            size = r.headers.get("content-range", "").rpartition("/")[2]
+            if r.status_code == 416 and size == str(done):      # everything was there already
+                os.replace(part, path)
+                return
+            if r.status_code == 416:                            # longer than the real file: start again
+                part.unlink()
+                sys.exit("the unfinished download could not be used and was deleted: press the button again")
+            r.raise_for_status()
+            if r.status_code != 206:                            # the server sends the file from its start
+                done = 0
+            total = int(size) if r.status_code == 206 else int(r.headers.get("content-length", 0))
+            shown = 0
+            with open(part, "ab" if done else "wb") as f:
+                for chunk in r.iter_content(1 << 20):
+                    f.write(chunk)
+                    done += len(chunk)
+                    if total and time.time() - shown > 2:
+                        shown = time.time()
+                        print(f"{done / 1e6:,.0f} MB of {total / 1e6:,.0f} MB", flush=True)
+    except requests.RequestException:
+        sys.exit("the connection was lost. Press the button again: the download continues where it stopped")
+    if total and done != total:
+        sys.exit("the download was cut off. Press the button again: it continues where it stopped")
+    os.replace(part, path)
+
+
+def fetch_genome():
+    """Runs in its own process: download what is missing, then unpack the genome."""
+    import gzip
+    import zlib
+    import get_region
+    packed, genome, annotation = genome_files()
+    if not annotation.is_file():
+        fetch(get_region.DEFAULT_URL["gtf"], annotation)
+    if not genome.is_file():
+        if not packed.is_file():
+            fetch(get_region.DEFAULT_URL["genome"], packed)
+        print("unpacking", flush=True)
+        try:
+            get_region.gunzip(str(packed), str(genome))
+        except (EOFError, zlib.error, gzip.BadGzipFile):
+            packed.unlink()
+            sys.exit("the downloaded genome file was damaged and was deleted: press the button again")
+
+
 def install_genome(on_line):
-    """Download the genome and the annotation into data/ with acc2region's own function."""
-    code = ("import argparse, get_region as g\n"
-            "d = {'genome': 'data/Homo_sapiens.GRCh38.dna_sm.primary_assembly.fa',\n"
-            "     'gtf': f'data/Homo_sapiens.GRCh38.{g.RELEASE}.gtf.gz'}\n"
-            "g.reference_files(argparse.Namespace(**d), d)")
-    return run_program(code, [], on_line)
+    """Download the genome and the annotation into data/ (see fetch_genome)."""
+    return run_program("import sys; sys.path.insert(0, sys.argv[1]); import pqs_regions; pqs_regions.fetch_genome()",
+                       [Path(__file__).resolve().parent], on_line)
 
 
 def percent(line):

@@ -21,7 +21,7 @@ import pqs_regions as regions_maker
 import pqs_runner as runner
 import pqs_splitter as splitter
 
-VERSION = "2026-12-30.4"      # shown on screen: tells which file is running
+VERSION = "2026-12-31.1"      # shown on screen: tells which file is running
 OWN_WINDOW = "--window" in sys.argv   # the choosers are the system's own dialogs: only the window has them
 
 # pqsfinder 2.26.0 default values (from the function's own signature)
@@ -76,6 +76,8 @@ TEXTS = {
         "c_part": "part", "c_records": "genes", "c_candidates": "candidates", "c_no_candidate": "genes without candidate",
         "c_seconds": "seconds", "c_status": "status", "c_note": "note", "c_gene": "gene",
         "own_files": "I have my FASTA file", "genome": "Genome files", "genome_size": "about 1 GB (4 GB on disk)", "genome_there": "GRCh38, Ensembl 116",
+        "genome_part": "unfinished: {x} MB downloaded",
+        "exit_question": "The genome download is still running. If you exit now it stops; next time it continues where it stopped.", "exit_anyway": "Exit anyway",
         "list": "Gene list", "list_sub": "sequences by acc2region", "install": "Install", "installed": "Installed",
         "prepare": "Prepare", "ready": "Ready", "need_genome": "Install the genome files first",
         "no_acc2region": "acc2region is not installed. In the terminal:", "unpacking": "unpacking…", "starting": "starting…",
@@ -150,6 +152,8 @@ TEXTS = {
         "c_part": "parça", "c_records": "gen", "c_candidates": "aday", "c_no_candidate": "adayı olmayan gen",
         "c_seconds": "saniye", "c_status": "durum", "c_note": "not", "c_gene": "gen",
         "own_files": "FASTA dosyam var", "genome": "Genom dosyaları", "genome_size": "yaklaşık 1 GB (diskte 4 GB)", "genome_there": "GRCh38, Ensembl 116",
+        "genome_part": "yarım kaldı: {x} MB indi",
+        "exit_question": "Genom dosyaları hâlâ iniyor. Şimdi çıkarsanız indirme durur; bir dahaki sefere kaldığı yerden sürer.", "exit_anyway": "Yine de çık",
         "list": "Gen listesi", "list_sub": "dizileri acc2region hazırlar", "install": "Kur", "installed": "Kurulu",
         "prepare": "Hazırla", "ready": "Hazır", "need_genome": "Önce genom dosyalarını kurun",
         "no_acc2region": "acc2region kurulu değil. Terminalde:", "unpacking": "açılıyor…", "starting": "başlıyor…",
@@ -382,6 +386,18 @@ def main_page():
         dialog.delete()
         return answer
 
+    async def leave():
+        """Exit; ask first while the genome files are being downloaded."""
+        if MAKER["busy"] == "genome":
+            with ui.dialog() as dialog, ui.card():
+                ui.label(T("exit_question"))
+                with ui.row():
+                    ui.button(T("exit_anyway"), on_click=lambda: dialog.submit(True)).props("no-caps")
+                    ui.button(T("cancel"), on_click=lambda: dialog.submit(False)).props("flat no-caps")
+            if not await dialog:
+                return
+        app.shutdown()
+
     # --- top bar: title, language and theme (they stay when the page below is redrawn) -------
     with ui.header().classes("items-center justify-between"):
         with ui.row().classes("items-baseline gap-3"):
@@ -393,7 +409,7 @@ def main_page():
                 .props("toggle-color=white toggle-text-color=primary text-color=white unelevated")
             theme = ui.switch(value=False, on_change=lambda e: dark.set_value(e.value)) \
                 .props("color=white keep-color")
-            close = ui.button(on_click=app.shutdown, color=None).props("dense unelevated no-caps") \
+            close = ui.button(on_click=lambda: leave(), color=None).props("dense unelevated no-caps") \
                 .style("background-color:#a8485a; color:white; padding:3px 12px") \
                 .classes("text-xs")      # color=None above: otherwise NiceGUI paints every button blue
 
@@ -463,8 +479,10 @@ def main_page():
             made = state["made"] and clean_path(values["fasta"]) == state["made"]
             line = MAKER["line"]
             progress_text = T("unpacking") if line == "unpacking" else line or T("starting")
-            maker_row(T("genome"), progress_text if busy == "genome" else T("genome_there" if genome else "genome_size"),
-                      T("cancel") if busy == "genome" else T("installed" if genome else "install"),
+            part = 0 if genome else regions_maker.unfinished_mb()
+            small = T("genome_there") if genome else T("genome_part").format(x=part) if part else T("genome_size")
+            maker_row(T("genome"), progress_text if busy == "genome" else small,
+                      T("cancel") if busy == "genome" else T("installed" if genome else "continue" if part else "install"),
                       regions_maker.cancel if busy == "genome" else start_install,
                       done=genome, off=values["own"] or busy in ("find", "cut"))
             maker_row(T("list"), T("list_sub") if genome else T("need_genome"), T("ready" if made else "prepare"),

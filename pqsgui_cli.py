@@ -20,7 +20,7 @@ import time
 import webbrowser
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 CODE = Path(__file__).resolve().parent              # the installed program files
 SETTING = Path.home() / ".pqsgui_folder"            # remembers the working folder
 WINDOWS = sys.platform == "win32"
